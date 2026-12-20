@@ -1,16 +1,16 @@
 :root {
-  --bg: #0F0F0F;
-  --ink: #0F0F0F;
-  --paper: #FFFDF6;
-  --accent: #FF4911;
-  --accent-2: #1D4ED8;
-  --accent-3: #16A34A;
-  --gold: #FACC15;
-  --muted: #8a857c;
-  --border: 2px solid var(--paper);
-  --shadow: 4px 4px 0 rgba(255,255,255,.18);
+  --bg: #0D1E1D;
+  --ink: #142220;
+  --paper: #F3EEE8;
+  --accent: #FF6845;
+  --accent-2: #17645F;
+  --accent-3: #2DD4BF;
+  --gold: #FF6845;
+  --muted: #A7B8B5;
+  --border: 1px solid rgba(243, 238, 232, 0.16);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -22,11 +22,11 @@ body {
   font-family: var(--font-body);
   color: var(--paper);
   background:
-    linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px),
-    radial-gradient(circle at 20% 10%, rgba(29, 78, 216, .28) 0, transparent 48%),
-    radial-gradient(circle at 85% 90%, rgba(16, 185, 129, .16) 0, transparent 45%),
-    #070B12;
+    linear-gradient(rgba(45, 212, 191, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.04) 1px, transparent 1px),
+    radial-gradient(circle at 18% 12%, rgba(23, 100, 95, 0.55) 0, transparent 50%),
+    radial-gradient(circle at 86% 88%, rgba(255, 104, 69, 0.22) 0, transparent 46%),
+    var(--bg);
   background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100%, 100% 100%;
 }
 
@@ -49,11 +49,11 @@ body {
 .ball {
   position: absolute;
   width: 28px; height: 28px;
-  margin: -14px 0 0 -14px; /* center on x/y */
+  margin: -14px 0 0 -14px;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 35%, #FEF08A, #F59E0B 65%, #D97706);
-  border: 2px solid #FFFBEB;
-  box-shadow: 0 0 20px rgba(250, 204, 21, 0.65), 0 0 42px rgba(245, 158, 11, 0.35);
+  background: radial-gradient(circle at 35% 35%, #FFE3DB, #FF6845 65%, #D94826);
+  border: 2px solid #F3EEE8;
+  box-shadow: 0 0 22px rgba(255, 104, 69, 0.65), 0 0 44px rgba(255, 104, 69, 0.3);
   will-change: transform;
   z-index: 3;
 }
@@ -84,13 +84,14 @@ body {
   pointer-events: none;
 }
 .hud-block {
-  background: rgba(12, 18, 30, 0.82);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  background: rgba(13, 30, 29, 0.65);
+  border: var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   padding: 8px 14px;
   min-width: 96px;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 .hud-block small {
   display: block;
@@ -115,15 +116,19 @@ body {
   max-width: min(70vw, 560px);
 }
 .btn {
-  font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: .8px;
-  border: 1px solid rgba(255,255,255,0.22); border-radius: 8px;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.35);
-  background: #F8FAFC; color: #090D16;
-  padding: 10px 16px; cursor: pointer;
-  transition: transform .1s ease, background .12s ease;
+  font-family: var(--font-body); font-size: 12.5px; font-weight: 600;
+  border: 1px solid rgba(243, 238, 232, 0.24); border-radius: 999px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.28);
+  background: #F3EEE8; color: #142220;
+  padding: 10px 18px; cursor: pointer;
+  transition: transform .12s ease, background .12s ease;
 }
 .btn:hover { transform: translateY(-1px); background: #FFFFFF; }
-.btn.ghost { background: rgba(15, 23, 42, 0.75); color: var(--paper); border-color: rgba(148, 163, 184, 0.35); backdrop-filter: blur(6px); }
+.btn.ghost {
+  background: rgba(13, 30, 29, 0.65); color: var(--paper);
+  border-color: rgba(243, 238, 232, 0.22);
+  backdrop-filter: blur(18px);
+}
 .help {
   margin: 0; flex-basis: 100%;
   font-size: 12px; color: var(--muted);
