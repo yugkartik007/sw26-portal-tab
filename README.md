@@ -7,6 +7,7 @@ Live demo: https://yugkartik007.github.io/sw26-portal-tab/ (open this URL in two
 ![Single window slingshot](screenshots/single-window.png)
 ![Two windows connected side by side](screenshots/two-windows.png)
 ![Four windows with ball running](screenshots/four-windows.png)
+![Multiple balls colliding](screenshots/multiple-balls.png)
 ![Light mode and gravity synced](screenshots/light-gravity.png)
 
 Demo video: [Watch on YouTube](https://youtu.be/t7hG2rk_yM0) · [screenshots/demo.mov](screenshots/demo.mov)
