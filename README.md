@@ -26,15 +26,19 @@ Because `BroadcastChannel` requires both windows to share the same origin, serve
 - **Preventing duplicate handoffs (`update` and `doHandoff`):**
   In the frame where `ball.x` hits the open edge (`<= BALL_R` or `>= W - BALL_R`), `update()` calls `doHandoff()` instead of bouncing. `doHandoff()` immediately checks `if (ball.inTransit) return;`, sets `ball.inTransit = true`, and sets `ball.present = false` so the ball stops rendering and updating in the sender window right away. It sends one targeted message (`to: portal.peer.id`) and re-arms `inTransit` after 300ms, so it can't fire multiple handoff messages or spawn duplicate balls.
 
-## How I built it
+## Idea & how I built it
 
-1. Built the single-window physics loop (`requestAnimationFrame` with delta time) and click-drag flicking.
-2. Added `BroadcastChannel` peer discovery with 500ms heartbeats and a 2-second timeout sweep so closed windows revert cleanly.
-3. Implemented screen-bounds sharing (`getScreenBounds`), side-by-side edge detection, green portal glow, and ball handoff across windows.
-4. Added Spawn/Clear controls, HUD status readouts, and the glass UI styling.
+The idea was to make two separate browser windows behave like one continuous physics chamber, without any backend or external libraries—just `BroadcastChannel` and each window's live screen coordinates.
+
+1. Built the single-window physics loop (`requestAnimationFrame` with delta time) and click-and-drag slingshot with a live aim line and 10 trajectory preview dots.
+2. Added `BroadcastChannel` peer discovery with `OPEN 2ND WINDOW`, 150ms bounds polling for fast window-drag detection, and a 2-second timeout sweep so closed windows revert to solid walls.
+3. Implemented `getScreenBounds()` alignment, green portal edge glow, split-ball seam ghost rendering (`ghost` messages while straddling the edge), portal ripples, and a `HANDOFFS` counter.
+4. Added synced `Gravity` (`G` key) and a Light/Dark Apple Liquid Glass dock & header toggle that stay in sync across both windows.
 
 ## Issues & bugs I ran into
 
 - **Vertical misalignment between windows:** Early handoffs used raw `window.screenY`, which ignored the browser's toolbar/tab bar height and shifted the ball up or down when crossing into the second window. Added `outerHeight - innerHeight` in `getScreenBounds()` to align the actual viewport coordinates.
-- **Duplicate balls spawning on edge crossing:** Without a transit lock, consecutive animation frames near the portal edge fired multiple `handoff` messages. Added `ball.inTransit` and cleared `ball.present` immediately on send.
+- **Two balls spawning when opening a 2nd window:** Both windows auto-spawned a ball on load, leaving two independent balls bouncing at once. Fixed it by having `boot()` wait 300ms for a peer's `hasBall` heartbeat before spawning, and having `SPAWN / RESET BALL` broadcast `claim` so only one ball is active across the desktop.
+- **Duplicate handoffs on edge crossing:** Without a transit lock, consecutive frames near the portal edge fired multiple `handoff` messages. Added `ball.inTransit` and cleared `ball.present` immediately on send.
+- **False popup warning toast:** `window.open()` can return `null` in some browsers/webviews even when the 2nd window opens and links over `BroadcastChannel`. Added a 600ms check on `peers.size` before showing the fallback toast.
 - **`BroadcastChannel` not connecting on `file://`:** Opening `index.html` directly from disk gave each window an opaque origin so peers couldn't see each other; serving over `http://localhost` fixed peer discovery.
