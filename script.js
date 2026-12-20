@@ -29,7 +29,7 @@
   const els = {};
   ['arena', 'fx-canvas', 'ball', 'glow-left', 'glow-right',
    'hud-id', 'hud-peer', 'hud-portal', 'hud-speed', 'hud-handoffs',
-   'btn-spawn', 'btn-clear', 'btn-gravity', 'btn-duplicate', 'toast-region'].forEach(function (id) {
+   'btn-spawn', 'btn-clear', 'btn-gravity', 'btn-duplicate', 'theme-toggle', 'toast-region'].forEach(function (id) {
     els[id] = document.getElementById(id);
   });
   const fxCtx = els['fx-canvas'] ? els['fx-canvas'].getContext('2d') : null;
@@ -418,6 +418,8 @@
       remoteGhost = { x: gx, y: gy, expiry: performance.now() + 80 };
     } else if (m.type === 'gravity') {
       setGravity(m.enabled, false);
+    } else if (m.type === 'theme') {
+      applyTheme(m.light, false);
     } else if (m.type === 'handoff') {
       if (peers.has(m.id) && peers.get(m.id).alive) onHandoff(m);
     } else if (m.type === 'bye') {
@@ -477,6 +479,20 @@
       }, 600);
     }
   });
+
+  function applyTheme(light, broadcast) {
+    document.documentElement.dataset.theme = light ? 'light' : '';
+    if (els['theme-toggle']) els['theme-toggle'].setAttribute('aria-checked', String(!light));
+    try { localStorage.setItem('portal-tab.theme.v1', light ? 'light' : 'dark'); } catch (e) {}
+    if (broadcast) post({ type: 'theme', light: !!light });
+  }
+  try { if (localStorage.getItem('portal-tab.theme.v1') === 'light') applyTheme(true, false); } catch (e) {}
+  if (els['theme-toggle']) {
+    els['theme-toggle'].addEventListener('click', function () {
+      const light = document.documentElement.dataset.theme !== 'light';
+      applyTheme(light, true);
+    });
+  }
 
   // 8 · BOOT
   function boot() {
