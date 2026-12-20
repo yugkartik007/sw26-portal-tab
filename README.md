@@ -21,7 +21,7 @@ No build step. (The demo needs two windows of the same origin — deploy it, the
 
 ## Live demo
 
-_Deploy link goes here (Vercel / GitHub Pages / Netlify / Cloudflare Pages). **Required:** the live URL — two same-origin windows are needed for the portal to open._
+https://yugkartik007.github.io/sw26-portal-tab/ (**Required:** the live URL — two same-origin windows are needed for the portal to open.)
 
 ## Screenshot
 
