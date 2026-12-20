@@ -25,3 +25,16 @@ Because `BroadcastChannel` requires both windows to share the same origin, serve
 
 - **Preventing duplicate handoffs (`update` and `doHandoff`):**
   In the frame where `ball.x` hits the open edge (`<= BALL_R` or `>= W - BALL_R`), `update()` calls `doHandoff()` instead of bouncing. `doHandoff()` immediately checks `if (ball.inTransit) return;`, sets `ball.inTransit = true`, and sets `ball.present = false` so the ball stops rendering and updating in the sender window right away. It sends one targeted message (`to: portal.peer.id`) and re-arms `inTransit` after 300ms, so it can't fire multiple handoff messages or spawn duplicate balls.
+
+## How I built it
+
+1. Built the single-window physics loop (`requestAnimationFrame` with delta time) and click-drag flicking.
+2. Added `BroadcastChannel` peer discovery with 500ms heartbeats and a 2-second timeout sweep so closed windows revert cleanly.
+3. Implemented screen-bounds sharing (`getScreenBounds`), side-by-side edge detection, green portal glow, and ball handoff across windows.
+4. Added Spawn/Clear controls, HUD status readouts, and the glass UI styling.
+
+## Issues & bugs I ran into
+
+- **Vertical misalignment between windows:** Early handoffs used raw `window.screenY`, which ignored the browser's toolbar/tab bar height and shifted the ball up or down when crossing into the second window. Added `outerHeight - innerHeight` in `getScreenBounds()` to align the actual viewport coordinates.
+- **Duplicate balls spawning on edge crossing:** Without a transit lock, consecutive animation frames near the portal edge fired multiple `handoff` messages. Added `ball.inTransit` and cleared `ball.present` immediately on send.
+- **`BroadcastChannel` not connecting on `file://`:** Opening `index.html` directly from disk gave each window an opaque origin so peers couldn't see each other; serving over `http://localhost` fixed peer discovery.
