@@ -9,7 +9,7 @@ Live demo: https://yugkartik007.github.io/sw26-portal-tab/ (open this URL in two
 ![Four windows with ball running](screenshots/four-windows.png)
 ![Light mode and gravity synced](screenshots/light-gravity.png)
 
-Demo video: [screenshots/demo.mov](screenshots/demo.mov)
+Demo video: [Watch on YouTube](https://youtu.be/t7hG2rk_yM0) · [screenshots/demo.mov](screenshots/demo.mov)
 
 ## What it does
 
