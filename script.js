@@ -21,7 +21,7 @@
   const els = {};
   ['arena', 'ball', 'glow-left', 'glow-right',
    'hud-id', 'hud-peer', 'hud-portal', 'hud-speed',
-   'btn-spawn', 'btn-clear', 'toast-region'].forEach(function (id) {
+   'btn-spawn', 'btn-clear', 'btn-duplicate', 'toast-region'].forEach(function (id) {
     els[id] = document.getElementById(id);
   });
 
@@ -283,6 +283,17 @@
   els['btn-clear'].addEventListener('click', function () {
     ball.present = false;
     ball.inTransit = false;
+  });
+  els['btn-duplicate'].addEventListener('click', function () {
+    const w = Math.max(420, Math.round(window.outerWidth));
+    const h = Math.max(420, Math.round(window.outerHeight));
+    const availRight = (window.screen.availLeft || 0) + window.screen.availWidth;
+    let left = Math.round(window.screenX + w);
+    if (left + 120 > availRight) left = Math.max(window.screen.availLeft || 0, Math.round(window.screenX - w));
+    const top = Math.round(window.screenY);
+    const features = 'popup=yes,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top;
+    const win = window.open(window.location.href, '_blank', features);
+    if (!win) toast('Allow popups or open this URL in a 2nd window.', 'warn');
   });
 
   // 8 · BOOT
