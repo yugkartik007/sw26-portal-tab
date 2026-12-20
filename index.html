@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PortalTab — Cross-Window Physics Handoff</title>
   <meta name="description" content="Two-window physics sandbox. Open this page in two side-by-side windows and watch the ball cross the portal edge.">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <a class="skip-link" href="#hud">Skip to controls</a>
 
   <div class="arena" id="arena" aria-label="Physics arena">
+    <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
     <div class="edge-glow left" id="glow-left" aria-hidden="true"></div>
     <div class="edge-glow right" id="glow-right" aria-hidden="true"></div>
     <div class="ball" id="ball" aria-hidden="true"></div>
@@ -33,16 +34,21 @@
       <small>SPEED</small>
       <strong id="hud-speed">0</strong>
     </div>
+    <div class="hud-block">
+      <small>HANDOFFS</small>
+      <strong id="hud-handoffs">0</strong>
+    </div>
   </header>
 
   <div class="controls" role="group" aria-label="Simulation controls">
     <button id="btn-spawn" class="btn" type="button">◎ SPAWN / RESET BALL</button>
     <button id="btn-clear" class="btn ghost" type="button">✕ CLEAR BALL</button>
+    <button id="btn-gravity" class="btn ghost" type="button" aria-pressed="false">GRAVITY: OFF</button>
     <button id="btn-duplicate" class="btn ghost" type="button">⧉ OPEN 2ND WINDOW</button>
-    <p class="help">Open a second window of this page and place it <strong>side-by-side</strong>. Click the arena and drag to flick the ball. The shared edge glows when two windows connect; closing one reverts it to a wall within ~2s.</p>
+    <p class="help">Open a second window of this page and place it <strong>side-by-side</strong>. Click &amp; drag to slingshot the ball (<code>G</code> toggles gravity). The shared edge glows when connected; closing one reverts it to a wall within ~2s.</p>
   </div>
 
   <div id="toast-region" class="toasts" role="status" aria-live="polite"></div>
-  <script src="script.js?v=2"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>
