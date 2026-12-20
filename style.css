@@ -1,15 +1,15 @@
 :root {
-  --bg: #0D1E1D;
-  --ink: #142220;
-  --paper: #F3EEE8;
-  --accent: #FF6845;
-  --accent-2: #17645F;
-  --accent-3: #2DD4BF;
-  --gold: #FF6845;
-  --muted: #A7B8B5;
-  --border: 1px solid rgba(243, 238, 232, 0.16);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --bg: #0B0D13;
+  --ink: #1D1D1F;
+  --paper: #F5F5F7;
+  --accent: #0A84FF;
+  --accent-2: #0071E3;
+  --accent-3: #30D158;
+  --gold: #5AC8FA;
+  --muted: #98989D;
+  --border: 1px solid rgba(255, 255, 255, 0.16);
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }
 
@@ -22,10 +22,10 @@ body {
   font-family: var(--font-body);
   color: var(--paper);
   background:
-    linear-gradient(rgba(45, 212, 191, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(45, 212, 191, 0.04) 1px, transparent 1px),
-    radial-gradient(circle at 18% 12%, rgba(23, 100, 95, 0.55) 0, transparent 50%),
-    radial-gradient(circle at 86% 88%, rgba(255, 104, 69, 0.22) 0, transparent 46%),
+    linear-gradient(rgba(10, 132, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 132, 255, 0.045) 1px, transparent 1px),
+    radial-gradient(circle at 18% 12%, rgba(10, 132, 255, 0.20) 0, transparent 48%),
+    radial-gradient(circle at 86% 88%, rgba(48, 209, 88, 0.12) 0, transparent 46%),
     var(--bg);
   background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100%, 100% 100%;
 }
@@ -51,9 +51,9 @@ body {
   width: 28px; height: 28px;
   margin: -14px 0 0 -14px;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 35%, #FFE3DB, #FF6845 65%, #D94826);
-  border: 2px solid #F3EEE8;
-  box-shadow: 0 0 22px rgba(255, 104, 69, 0.65), 0 0 44px rgba(255, 104, 69, 0.3);
+  background: radial-gradient(circle at 35% 35%, #E0F2FE, #0A84FF 65%, #0051A8);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 24px rgba(10, 132, 255, 0.7), 0 0 48px rgba(90, 200, 250, 0.35);
   will-change: transform;
   z-index: 3;
 }
