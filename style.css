@@ -1,0 +1,151 @@
+/* ============================================================================
+   PORTALTAB :: house design system (neo-brutalist) + full-viewport physics arena
+   Zero-overflow layout. The arena fills the whole window so the peer's screen
+   geometry (screenX/Y + innerWidth/Height) can be compared against ours.
+============================================================================= */
+:root {
+  --bg: #0F0F0F;
+  --ink: #0F0F0F;
+  --paper: #FFFDF6;
+  --accent: #FF4911;
+  --accent-2: #1D4ED8;
+  --accent-3: #16A34A;
+  --gold: #FACC15;
+  --muted: #8a857c;
+  --border: 2px solid var(--paper);
+  --shadow: 4px 4px 0 rgba(255,255,255,.18);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--paper);
+  background:
+    radial-gradient(circle at 20% 10%, rgba(29, 78, 216, .25) 0, transparent 45%),
+    radial-gradient(circle at 85% 90%, rgba(255, 73, 17, .18) 0, transparent 45%),
+    var(--bg);
+}
+
+::selection { background: var(--gold); color: var(--ink); }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+.skip-link {
+  position: absolute; left: -9999px; top: 0;
+  background: var(--paper); color: var(--ink);
+  padding: 8px 14px; z-index: 60; font-family: var(--font-mono);
+}
+.skip-link:focus { left: 8px; top: 8px; }
+
+/* ---------- arena ---------- */
+.arena {
+  position: fixed; inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+.ball {
+  position: absolute;
+  width: 26px; height: 26px;
+  margin: -13px 0 0 -13px; /* center on x/y */
+  background: var(--gold);
+  border: var(--border);
+  box-shadow: 0 0 0 4px rgba(250, 204, 21, .25), 6px 6px 0 rgba(0,0,0,.4);
+  will-change: transform;
+  z-index: 3;
+}
+
+.edge-glow {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 10px;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity .4s ease;
+  pointer-events: none;
+}
+.edge-glow.left { left: 0;  background: linear-gradient(90deg, var(--accent-3), transparent); }
+.edge-glow.right { right: 0; background: linear-gradient(270deg, var(--accent-3), transparent); }
+.edge-glow.open { opacity: 1; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse {
+  0%, 100% { opacity: .5; }
+  50%      { opacity: 1; }
+}
+
+/* ---------- HUD ---------- */
+.hud {
+  position: fixed;
+  top: 16px; left: 16px; right: 16px;
+  display: flex; flex-wrap: wrap; gap: 10px;
+  z-index: 10;
+  pointer-events: none;
+}
+.hud-block {
+  background: rgba(15,15,15,.85);
+  border: var(--border);
+  box-shadow: var(--shadow);
+  padding: 6px 12px;
+  min-width: 88px;
+  backdrop-filter: blur(3px);
+}
+.hud-block small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9px; letter-spacing: 1.5px;
+  color: var(--muted);
+}
+.hud-block strong {
+  font-family: var(--font-mono);
+  font-size: 14px; letter-spacing: .5px;
+}
+.hud-block strong[data-state="linked"] { color: var(--accent-3); }
+.hud-block strong[data-state="seeking"] { color: var(--gold); }
+.hud-block strong[data-state="lost"] { color: var(--accent); }
+
+/* ---------- controls ---------- */
+.controls {
+  position: fixed;
+  left: 16px; bottom: 16px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  z-index: 10;
+  max-width: min(70vw, 560px);
+}
+.btn {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: 1px;
+  border: var(--border); box-shadow: var(--shadow);
+  background: var(--paper); color: var(--ink);
+  padding: 10px 14px; cursor: pointer;
+}
+.btn:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 rgba(255,255,255,.18); }
+.btn.ghost { background: transparent; color: var(--paper); border-color: var(--paper); }
+.help {
+  margin: 0; flex-basis: 100%;
+  font-size: 12px; color: var(--muted);
+  line-height: 1.45;
+}
+.help strong { color: var(--gold); }
+
+/* ---------- toasts ---------- */
+.toasts {
+  position: fixed; bottom: 18px; right: 16px;
+  display: flex; flex-direction: column; gap: 8px; z-index: 30;
+  width: min(92vw, 380px);
+}
+.toast {
+  font-family: var(--font-mono); font-size: 12px;
+  border: var(--border); box-shadow: var(--shadow);
+  padding: 10px 14px; background: var(--ink); color: var(--paper);
+  animation: toast-in .18s ease-out;
+}
+.toast.ok { background: var(--accent-3); color: var(--ink); }
+.toast.warn { background: var(--accent); }
+@keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-glow.open { animation: none; opacity: .9; }
+  .toast, .btn { animation: none; transition: none; }
+}
