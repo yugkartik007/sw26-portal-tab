@@ -399,15 +399,21 @@
         id: m.id,
         lastSeen: Date.now(),
         bounds: m.bounds || null,
+        hasBall: !!m.hasBall,
         alive: true
       });
       if (!existed) toast('PEER LINKED — ' + m.id.slice(0, 6), 'ok');
-      // greet immediately so a newcomer knows we're here (with our bounds)
+      // greet immediately so a newcomer knows we're here (with our bounds + ball state)
       if (m.type === 'hello') {
-        post({ type: 'hb', bounds: getScreenBounds() });
+        post({ type: 'hb', bounds: getScreenBounds(), hasBall: ball.present });
         if (gravityEnabled) post({ type: 'gravity', enabled: true });
       }
       sweepPeers();
+    } else if (m.type === 'claim') {
+      ball.present = false;
+      ball.inTransit = false;
+      trail.length = 0;
+      remoteGhost = null;
     } else if (m.type === 'ghost') {
       const peer = peers.get(m.id);
       if (!peer || !peer.alive) return;
@@ -425,6 +431,7 @@
     } else if (m.type === 'bye') {
       const p = peers.get(m.id);
       if (p) p.alive = false;
+      remoteGhost = null;
       toast('PEER LOST — ' + m.id.slice(0, 6), 'warn');
       sweepPeers();
     }
@@ -435,6 +442,7 @@
     peers.forEach(function (peer, id) {
       if (peer.alive && now - peer.lastSeen > PEER_EXPIRY_MS) {
         peer.alive = false;
+        remoteGhost = null;
         toast('PEER ' + id.slice(0, 6) + ' TIMEOUT — EDGE REVERTED TO WALL', 'warn');
       }
     });
@@ -442,6 +450,7 @@
 
   // 7 · CONTROLS
   els['btn-spawn'].addEventListener('click', function () {
+    post({ type: 'claim' });
     ball.present = true;
     ball.inTransit = false;
     trail.length = 0;
@@ -504,7 +513,7 @@
 
     setInterval(function () {
       lastSentBounds = getScreenBounds();
-      post({ type: 'hb', bounds: lastSentBounds });
+      post({ type: 'hb', bounds: lastSentBounds, hasBall: ball.present });
       sweepPeers();
     }, HEARTBEAT_MS);
 
@@ -513,23 +522,29 @@
       if (!lastSentBounds || b.x !== lastSentBounds.x || b.y !== lastSentBounds.y ||
           b.width !== lastSentBounds.width || b.height !== lastSentBounds.height) {
         lastSentBounds = b;
-        post({ type: 'hb', bounds: b });
+        post({ type: 'hb', bounds: b, hasBall: ball.present });
       }
     }, BOUNDS_POLL_MS);
 
     window.addEventListener('resize', function () {
-      post({ type: 'hb', bounds: getScreenBounds() }); // re-announce new bounds
+      post({ type: 'hb', bounds: getScreenBounds(), hasBall: ball.present }); // re-announce new bounds
     });
 
     window.addEventListener('beforeunload', function () {
       post({ type: 'bye' });
     });
 
-    ball.present = true;
-    ball.x = window.innerWidth * 0.5;
-    ball.y = window.innerHeight * 0.4;
-    ball.vx = 260;
-    ball.vy = 220;
+    setTimeout(function () {
+      let peerHasBall = false;
+      peers.forEach(function (p) { if (p.alive && p.hasBall) peerHasBall = true; });
+      if (!peerHasBall && !ball.present) {
+        ball.present = true;
+        ball.x = window.innerWidth * 0.5;
+        ball.y = window.innerHeight * 0.4;
+        ball.vx = 260;
+        ball.vy = 220;
+      }
+    }, 300);
 
     requestAnimationFrame(loop);
   }

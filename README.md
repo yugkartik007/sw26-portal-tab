@@ -8,7 +8,7 @@ Live demo: https://yugkartik007.github.io/sw26-portal-tab/ (open this URL in two
 
 ## What it does
 
-- **Physics, slingshot & trails:** Smooth `requestAnimationFrame` delta-time loop. Click and drag anywhere in the arena to slingshot the ball with a live aim line and 10 trajectory preview dots, toggle `Gravity` (`G`) synced across both windows, or use Spawn / Clear.
+- **Physics, slingshot & trails:** Smooth `requestAnimationFrame` delta-time loop. Click and drag anywhere in the arena to slingshot the ball with a live aim line and 10 trajectory preview dots, toggle `Gravity` (`G`) or Light/Dark Glass mode synced across both windows, or use Spawn / Clear.
 - **Peer discovery & fast bounds polling:** Uses `BroadcastChannel` (`portaltab-sync`) with `OPEN 2ND WINDOW` to launch a side-by-side peer, plus 150ms window-move detection so dragging windows together opens the portal right away.
 - **Side-by-side portal & seam ghost:** Each window shares its screen position and size (`getScreenBounds`). When two windows touch left-to-right with enough vertical overlap, the shared edge glows green, renders a split-ball seam ghost while crossing, emits a portal ripple, and increments the `HANDOFFS` counter.
 - **Heartbeat timeout:** Windows ping every 500ms. If you close one window (or it stops responding for 2 seconds), `sweepPeers()` marks it offline and turns the portal back into a solid wall.
