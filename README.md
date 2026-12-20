@@ -4,7 +4,12 @@ A two-window physics sandbox built with vanilla HTML, CSS, and JS. Open the page
 
 Live demo: https://yugkartik007.github.io/sw26-portal-tab/ (open this URL in two separate windows placed next to each other)
 
-![PortalTab arena](assets/portal-hud.png)
+![Single window slingshot](screenshots/single-window.png)
+![Two windows connected side by side](screenshots/two-windows.png)
+![Four windows with ball running](screenshots/four-windows.png)
+![Light mode and gravity synced](screenshots/light-gravity.png)
+
+Demo video: [screenshots/demo.mov](screenshots/demo.mov)
 
 ## What it does
 
