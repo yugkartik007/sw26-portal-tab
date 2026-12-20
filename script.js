@@ -469,8 +469,13 @@
     if (left + 120 > availRight) left = Math.max(window.screen.availLeft || 0, Math.round(window.screenX - w));
     const top = Math.round(window.screenY);
     const features = 'popup=yes,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top;
+    const beforePeers = peers.size;
     const win = window.open(window.location.href, '_blank', features);
-    if (!win) toast('Allow popups or open this URL in a 2nd window.', 'warn');
+    if (!win) {
+      setTimeout(function () {
+        if (peers.size <= beforePeers) toast('Allow popups or open this URL in a 2nd window.', 'warn');
+      }, 600);
+    }
   });
 
   // 8 · BOOT
