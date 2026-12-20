@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PortalTab — Cross-Window Physics Handoff</title>
   <meta name="description" content="Two-window physics sandbox. Open this page in two side-by-side windows and watch the ball cross the portal edge.">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <a class="skip-link" href="#hud">Skip to controls</a>
@@ -50,14 +50,34 @@
   </header>
 
   <div class="controls" role="group" aria-label="Simulation controls">
-    <button id="btn-spawn" class="btn" type="button">◎ SPAWN / RESET BALL</button>
-    <button id="btn-clear" class="btn ghost" type="button">✕ CLEAR BALL</button>
-    <button id="btn-gravity" class="btn ghost" type="button" aria-pressed="false">GRAVITY: OFF</button>
-    <button id="btn-duplicate" class="btn ghost" type="button">⧉ OPEN 2ND WINDOW</button>
-    <p class="help">Open a second window of this page and place it <strong>side-by-side</strong>. Click &amp; drag to slingshot the ball (<code>G</code> toggles gravity). The shared edge glows when connected; closing one reverts it to a wall within ~2s.</p>
+    <button id="btn-spawn" class="btn" type="button">◎ RESET</button>
+    <button id="btn-add-ball" class="btn ghost" type="button" title="Add another ball (+)">+ BALL</button>
+    <button id="btn-clear" class="btn ghost" type="button" title="Clear all balls (C)">✕ CLEAR</button>
+    <button id="btn-gravity" class="btn ghost" type="button" aria-pressed="false" title="Toggle Gravity (G)">GRAVITY: OFF</button>
+    <button id="btn-duplicate" class="btn ghost" type="button">⧉ 2ND WINDOW</button>
+    <button id="btn-help" class="btn ghost" type="button" title="Controls & Shortcuts (?)">?</button>
+    <p class="help">Open a 2nd window <strong>side-by-side</strong>. Click &amp; drag anywhere to slingshot · <code>+</code> add ball · <code>G</code> gravity · <code>?</code> guide.</p>
+  </div>
+
+  <div id="help-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong id="help-title">PORTALTAB GUIDE &amp; SHORTCUTS</strong>
+        <button id="btn-close-help" class="btn ghost" type="button">✕</button>
+      </div>
+      <ul class="guide-list">
+        <li><span>Click &amp; Drag Anywhere</span><strong>Slingshot launch / redirect ball</strong></li>
+        <li><span><kbd>+</kbd> or <kbd>=</kbd></span><strong>Add ball (up to 5, with collisions)</strong></li>
+        <li><span><kbd>R</kbd></span><strong>Reset to 1 ball in this window</strong></li>
+        <li><span><kbd>G</kbd></span><strong>Toggle synced Gravity (ON / OFF)</strong></li>
+        <li><span><kbd>C</kbd></span><strong>Clear all balls</strong></li>
+        <li><span><kbd>L</kbd></span><strong>Toggle Light / Dark Glass mode</strong></li>
+        <li><span><kbd>?</kbd> / <kbd>Esc</kbd></span><strong>Open / close this guide</strong></li>
+      </ul>
+    </div>
   </div>
 
   <div id="toast-region" class="toasts" role="status" aria-live="polite"></div>
-  <script src="script.js?v=4"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>

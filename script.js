@@ -10,26 +10,40 @@
   const ADJ_TOLERANCE_PX = 48;      // how much gap/overlap we still call "edge-to-edge"
   const MIN_OVERLAP_FRAC = 0.4;     // required vertical overlap for a portal
   const GRAVITY_PX_S2 = 900;        // optional gravity mode
+  const MAX_BALLS = 5;
+  const BALL_PALETTE = [
+    { hi: '#E0F2FE', mid: '#0A84FF', lo: '#0051A8', glow: 'rgba(10, 132, 255, 0.7)' },
+    { hi: '#DCFCE7', mid: '#30D158', lo: '#15803D', glow: 'rgba(48, 209, 88, 0.7)' },
+    { hi: '#F3E8FF', mid: '#BF5AF2', lo: '#7E22CE', glow: 'rgba(191, 90, 242, 0.7)' },
+    { hi: '#FEF3C7', mid: '#FF9F0A', lo: '#B45309', glow: 'rgba(255, 159, 10, 0.7)' },
+    { hi: '#FFE4E6', mid: '#FF375F', lo: '#BE123C', glow: 'rgba(255, 55, 95, 0.7)' }
+  ];
 
   // 1 · STATE
   const selfId = (window.crypto && crypto.randomUUID)
     ? crypto.randomUUID()
     : 'w-' + Math.random().toString(36).slice(2, 10);
 
-  let ball = { x: 0, y: 0, vx: 0, vy: 0, present: false, inTransit: false };
+  let balls = [];
+  let ballSeq = 1;
   let gravityEnabled = false;
   let handoffCount = 0;
-  const trail = [];
   const ripples = [];
-  let remoteGhost = null;           // { x, y, expiry }
+  let remoteGhost = null;           // { x, y, colorIdx, expiry }
   let lastSentBounds = null;
-  const peers = new Map();          // id -> { lastSeen, bounds, alive }
+  const peers = new Map();          // id -> { lastSeen, bounds, hasBall, alive }
   let channel = null;
+
+  function makeBall(x, y, vx, vy, colorIdx) {
+    const idx = typeof colorIdx === 'number' ? colorIdx : ((ballSeq - 1) % BALL_PALETTE.length);
+    return { id: selfId.slice(0, 4) + '-' + (ballSeq++), x: x, y: y, vx: vx, vy: vy, colorIdx: idx, inTransit: false, trail: [] };
+  }
 
   const els = {};
   ['arena', 'fx-canvas', 'ball', 'glow-left', 'glow-right',
    'hud-id', 'hud-peer', 'hud-portal', 'hud-speed', 'hud-handoffs',
-   'btn-spawn', 'btn-clear', 'btn-gravity', 'btn-duplicate', 'theme-toggle', 'toast-region'].forEach(function (id) {
+   'btn-spawn', 'btn-add-ball', 'btn-clear', 'btn-gravity', 'btn-duplicate',
+   'btn-help', 'btn-close-help', 'help-modal', 'theme-toggle', 'toast-region'].forEach(function (id) {
     els[id] = document.getElementById(id);
   });
   const fxCtx = els['fx-canvas'] ? els['fx-canvas'].getContext('2d') : null;
@@ -95,8 +109,33 @@
     return portals;
   }
 
-  // 3 · PHYSICS — CP1 (delta-time wall bounces + optional gravity + seam ghost)
+  // 3 · PHYSICS — CP1 (delta-time wall bounces + collisions + gravity + seam ghost)
   let lastT = 0;
+  function resolveBallCollisions() {
+    for (let i = 0; i < balls.length; i++) {
+      for (let j = i + 1; j < balls.length; j++) {
+        const a = balls[i], b = balls[j];
+        if (a.inTransit || b.inTransit) continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = BALL_R * 2;
+        if (dist > 0 && dist < minDist) {
+          const nx = dx / dist, ny = dy / dist;
+          const overlap = (minDist - dist) * 0.5;
+          a.x -= nx * overlap; a.y -= ny * overlap;
+          b.x += nx * overlap; b.y += ny * overlap;
+          const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+          const velAlong = rvx * nx + rvy * ny;
+          if (velAlong < 0) {
+            const jImp = -velAlong;
+            a.vx -= jImp * nx; a.vy -= jImp * ny;
+            b.vx += jImp * nx; b.vy += jImp * ny;
+          }
+        }
+      }
+    }
+  }
+
   function update(dt) {
     for (let i = ripples.length - 1; i >= 0; i--) {
       ripples[i].r += 165 * dt;
@@ -104,54 +143,71 @@
       if (ripples[i].alpha <= 0) ripples.splice(i, 1);
     }
 
-    if (!ball.present || ball.inTransit) return;
     const W = window.innerWidth, H = window.innerHeight;
-
-    if (gravityEnabled) ball.vy += GRAVITY_PX_S2 * dt;
-    ball.x += ball.vx * dt;
-    ball.y += ball.vy * dt;
-
     const portals = activePortals();
     const leftOpen = !!portals.left;
     const rightOpen = !!portals.right;
 
-    // Emit split-ball seam ghost while straddling an open edge
-    if (leftOpen && ball.vx < 0 && ball.x < BALL_R && ball.x > 0) {
-      post({ type: 'ghost', to: portals.left.peer.id, fromEdge: 'left', y: ball.y, offsetX: ball.x });
-    } else if (rightOpen && ball.vx > 0 && ball.x > W - BALL_R && ball.x < W) {
-      post({ type: 'ghost', to: portals.right.peer.id, fromEdge: 'right', y: ball.y, offsetX: W - ball.x });
-    }
+    for (let i = balls.length - 1; i >= 0; i--) {
+      const b = balls[i];
+      if (b.inTransit) continue;
+      if (gravityEnabled) b.vy += GRAVITY_PX_S2 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
 
-    // horizontal walls / portal edges (hand off when center crosses seam)
-    if (ball.x <= 0 && leftOpen && ball.vx < 0) {
-      doHandoff(portals.left);
-      return;
-    } else if (!leftOpen && ball.x <= BALL_R) {
-      ball.x = BALL_R;
-      ball.vx = Math.abs(ball.vx);
-    }
-    if (ball.x >= W && rightOpen && ball.vx > 0) {
-      doHandoff(portals.right);
-      return;
-    } else if (!rightOpen && ball.x >= W - BALL_R) {
-      ball.x = W - BALL_R;
-      ball.vx = -Math.abs(ball.vx);
-    }
+      if (leftOpen && b.vx < 0 && b.x < BALL_R && b.x > 0) {
+        post({ type: 'ghost', to: portals.left.peer.id, fromEdge: 'left', y: b.y, offsetX: b.x, colorIdx: b.colorIdx });
+      } else if (rightOpen && b.vx > 0 && b.x > W - BALL_R && b.x < W) {
+        post({ type: 'ghost', to: portals.right.peer.id, fromEdge: 'right', y: b.y, offsetX: W - b.x, colorIdx: b.colorIdx });
+      }
 
-    // vertical walls always solid
-    if (ball.y <= BALL_R) { ball.y = BALL_R; ball.vy = Math.abs(ball.vy); }
-    if (ball.y >= H - BALL_R) {
-      ball.y = H - BALL_R;
-      ball.vy = gravityEnabled ? -Math.abs(ball.vy) * 0.86 : -Math.abs(ball.vy);
-      if (gravityEnabled && Math.abs(ball.vy) < 35) ball.vy = 0;
-    }
+      if (b.x <= 0 && leftOpen && b.vx < 0) {
+        doHandoff(b, i, portals.left);
+        continue;
+      } else if (!leftOpen && b.x <= BALL_R) {
+        b.x = BALL_R; b.vx = Math.abs(b.vx);
+      }
+      if (b.x >= W && rightOpen && b.vx > 0) {
+        doHandoff(b, i, portals.right);
+        continue;
+      } else if (!rightOpen && b.x >= W - BALL_R) {
+        b.x = W - BALL_R; b.vx = -Math.abs(b.vx);
+      }
 
-    trail.push({ x: ball.x, y: ball.y });
-    if (trail.length > 16) trail.shift();
+      if (b.y <= BALL_R) { b.y = BALL_R; b.vy = Math.abs(b.vy); }
+      if (b.y >= H - BALL_R) {
+        b.y = H - BALL_R;
+        b.vy = gravityEnabled ? -Math.abs(b.vy) * 0.86 : -Math.abs(b.vy);
+        if (gravityEnabled && Math.abs(b.vy) < 35) b.vy = 0;
+      }
+
+      b.trail.push({ x: b.x, y: b.y });
+      if (b.trail.length > 14) b.trail.shift();
+    }
+    resolveBallCollisions();
   }
 
   function spawnRipple(x, y) {
     ripples.push({ x: x, y: y, r: 8, alpha: 0.9 });
+  }
+
+  function drawSphere(x, y, colorIdx) {
+    const pal = BALL_PALETTE[colorIdx % BALL_PALETTE.length] || BALL_PALETTE[0];
+    const grad = fxCtx.createRadialGradient(x - 4, y - 4, 2, x, y, BALL_R);
+    grad.addColorStop(0, pal.hi);
+    grad.addColorStop(0.65, pal.mid);
+    grad.addColorStop(1, pal.lo);
+    fxCtx.save();
+    fxCtx.beginPath();
+    fxCtx.arc(x, y, BALL_R, 0, Math.PI * 2);
+    fxCtx.fillStyle = grad;
+    fxCtx.shadowColor = pal.glow;
+    fxCtx.shadowBlur = 18;
+    fxCtx.fill();
+    fxCtx.lineWidth = 2;
+    fxCtx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+    fxCtx.stroke();
+    fxCtx.restore();
   }
 
   function drawFx() {
@@ -166,35 +222,25 @@
     fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fxCtx.clearRect(0, 0, W, H);
 
-    // Motion trail
-    if (ball.present && trail.length > 1) {
-      for (let i = 0; i < trail.length - 1; i++) {
-        const t = (i + 1) / trail.length;
+    // Motion trails + spheres
+    for (let bi = 0; bi < balls.length; bi++) {
+      const b = balls[bi];
+      const pal = BALL_PALETTE[b.colorIdx % BALL_PALETTE.length] || BALL_PALETTE[0];
+      for (let i = 0; i < b.trail.length - 1; i++) {
+        const t = (i + 1) / b.trail.length;
         fxCtx.beginPath();
-        fxCtx.arc(trail[i].x, trail[i].y, BALL_R * (0.25 + 0.55 * t), 0, Math.PI * 2);
-        fxCtx.fillStyle = 'rgba(10, 132, 255, ' + (t * 0.22).toFixed(3) + ')';
+        fxCtx.arc(b.trail[i].x, b.trail[i].y, BALL_R * (0.25 + 0.55 * t), 0, Math.PI * 2);
+        fxCtx.fillStyle = pal.mid;
+        fxCtx.globalAlpha = t * 0.22;
         fxCtx.fill();
       }
+      fxCtx.globalAlpha = 1;
+      drawSphere(b.x, b.y, b.colorIdx);
     }
 
     // Split-ball seam ghost emerging from peer
     if (remoteGhost && performance.now() < remoteGhost.expiry) {
-      const gx = remoteGhost.x, gy = remoteGhost.y;
-      const grad = fxCtx.createRadialGradient(gx - 4, gy - 4, 2, gx, gy, BALL_R);
-      grad.addColorStop(0, '#E0F2FE');
-      grad.addColorStop(0.65, '#0A84FF');
-      grad.addColorStop(1, '#0051A8');
-      fxCtx.save();
-      fxCtx.beginPath();
-      fxCtx.arc(gx, gy, BALL_R, 0, Math.PI * 2);
-      fxCtx.fillStyle = grad;
-      fxCtx.shadowColor = 'rgba(10, 132, 255, 0.7)';
-      fxCtx.shadowBlur = 18;
-      fxCtx.fill();
-      fxCtx.lineWidth = 2;
-      fxCtx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      fxCtx.stroke();
-      fxCtx.restore();
+      drawSphere(remoteGhost.x, remoteGhost.y, remoteGhost.colorIdx || 0);
     }
 
     // Portal ripples
@@ -207,10 +253,9 @@
       fxCtx.stroke();
     }
 
-    // Slingshot aim line + 10 trajectory preview dots
+    // Project from anywhere: slingshot aim line + 10 trajectory preview dots
     if (flick && flick.moved) {
-      const ox = ball.present ? ball.x : flick.x;
-      const oy = ball.present ? ball.y : flick.y;
+      const ox = flick.x, oy = flick.y;
       const dx = flick.curX - flick.x;
       const dy = flick.curY - flick.y;
       const clampV = function (v) { return Math.max(-1400, Math.min(1400, v)); };
@@ -218,7 +263,7 @@
 
       fxCtx.save();
       fxCtx.setLineDash([5, 5]);
-      fxCtx.strokeStyle = 'rgba(90, 200, 250, 0.75)';
+      fxCtx.strokeStyle = 'rgba(90, 200, 250, 0.8)';
       fxCtx.lineWidth = 2;
       fxCtx.beginPath();
       fxCtx.moveTo(ox, oy);
@@ -238,7 +283,7 @@
         if (py > H - BALL_R) { py = H - BALL_R; pvy = -Math.abs(pvy); }
         fxCtx.beginPath();
         fxCtx.arc(px, py, 3.2 - s * 0.18, 0, Math.PI * 2);
-        fxCtx.fillStyle = 'rgba(90, 200, 250, ' + (0.82 - s * 0.065).toFixed(2) + ')';
+        fxCtx.fillStyle = 'rgba(90, 200, 250, ' + (0.85 - s * 0.065).toFixed(2) + ')';
         fxCtx.fill();
       }
     }
@@ -246,8 +291,7 @@
 
   function render() {
     drawFx();
-    els['ball'].style.display = ball.present ? 'block' : 'none';
-    els['ball'].style.transform = 'translate(' + ball.x + 'px,' + ball.y + 'px)';
+    if (els['ball']) els['ball'].style.display = 'none';
 
     const portals = activePortals();
     els['glow-left'].classList.toggle('open', !!portals.left);
@@ -267,8 +311,9 @@
     els['hud-peer'].textContent = peerText;
     els['hud-peer'].dataset.state = peerState;
     els['hud-portal'].textContent = portalText;
-    const speed = Math.round(Math.hypot(ball.vx, ball.vy));
-    els['hud-speed'].textContent = ball.present ? String(speed) : '0';
+    const lead = balls[0];
+    const speed = lead ? Math.round(Math.hypot(lead.vx, lead.vy)) : 0;
+    els['hud-speed'].textContent = String(speed);
     if (els['hud-handoffs']) els['hud-handoffs'].textContent = String(handoffCount);
   }
 
@@ -282,7 +327,7 @@
     requestAnimationFrame(loop);
   }
 
-  // 4 · CLICK-AND-FLICK SLINGSHOT — CP1
+  // 4 · PROJECT FROM ANYWHERE SLINGSHOT — CP1
   let flick = null;
   els['arena'].addEventListener('pointerdown', function (ev) {
     flick = { x: ev.clientX, y: ev.clientY, curX: ev.clientX, curY: ev.clientY, moved: false };
@@ -298,19 +343,23 @@
     const dx = ev.clientX - flick.x;
     const dy = ev.clientY - flick.y;
     const clampV = function (v) { return Math.max(-1400, Math.min(1400, v)); };
-    if (flick.moved) {
-      ball.vx = clampV(dx * 4.5);
-      ball.vy = clampV(dy * 4.5);
-    } else if (!ball.present) {
-      ball.vx = 360;
-      ball.vy = -200;
-    }
-    if (!ball.present) {
-      ball.x = ev.clientX;
-      ball.y = ev.clientY;
-      ball.present = true;
-      ball.inTransit = false;
-      trail.length = 0;
+    const vx = flick.moved ? clampV(dx * 4.5) : 360;
+    const vy = flick.moved ? clampV(dy * 4.5) : -200;
+
+    if (!balls.length) {
+      balls.push(makeBall(flick.x, flick.y, vx, vy));
+    } else if (flick.moved) {
+      // Project from anywhere: move & launch the nearest ball from the drag origin
+      let target = balls[0], bestD = Infinity;
+      for (let i = 0; i < balls.length; i++) {
+        const d = Math.hypot(balls[i].x - flick.x, balls[i].y - flick.y);
+        if (d < bestD) { bestD = d; target = balls[i]; }
+      }
+      target.x = flick.x;
+      target.y = flick.y;
+      target.vx = vx;
+      target.vy = vy;
+      target.trail.length = 0;
     }
     flick = null;
   });
@@ -335,47 +384,38 @@
     const inbound = sb.side === 'left' ? 'right' : 'left';
     if (msg.fromEdge && msg.fromEdge !== inbound) return;
 
-    // Land on our edge: peer on our left ⇒ enter at x=0 going right;
-    // peer on our right ⇒ enter at x=width going left.
     const W = window.innerWidth;
     const onOurLeft = sb.side === 'left';
-    ball.x = onOurLeft ? 0 : W;
-    const yDelta = sb.yDelta; // our content top − peer content top
-    // if the peer window sits higher/lower on screen, yDelta
-    // shifts the incoming y so the ball lands at the same physical height
-    // on both screens:  ourY = peerLocalY − yDelta
-    ball.y = Math.max(BALL_R, Math.min(window.innerHeight - BALL_R, msg.ball.y - yDelta));
-    ball.vx = msg.ball.vx;
-    ball.vy = msg.ball.vy;
-    ball.present = true;
-    ball.inTransit = false;
+    const nx = onOurLeft ? 0 : W;
+    const yDelta = sb.yDelta;
+    const ny = Math.max(BALL_R, Math.min(window.innerHeight - BALL_R, msg.ball.y - yDelta));
+    const nb = makeBall(nx, ny, msg.ball.vx, msg.ball.vy, msg.ball.colorIdx || 0);
+    balls.push(nb);
     remoteGhost = null;
-    trail.length = 0;
     handoffCount += 1;
-    spawnRipple(ball.x, ball.y);
+    spawnRipple(nx, ny);
   }
 
-  function doHandoff(portal) {
-    if (ball.inTransit) return;                 // one handoff per crossing
-    ball.inTransit = true;
-    ball.present = false;                       // it left THIS window
+  function doHandoff(b, idx, portal) {
+    if (b.inTransit) return;                 // one handoff per crossing
+    b.inTransit = true;
+    balls.splice(idx, 1);                    // it left THIS window
     const exitX = portal.side === 'left' ? 0 : window.innerWidth;
     handoffCount += 1;
-    spawnRipple(exitX, ball.y);
-    trail.length = 0;
+    spawnRipple(exitX, b.y);
     const msg = {
       type: 'handoff',
       to: portal.peer.id,
       fromEdge: portal.side === 'left' ? 'left' : 'right',
       ball: {
         x: exitX,
-        y: ball.y,
-        vx: ball.vx,
-        vy: ball.vy
+        y: b.y,
+        vx: b.vx,
+        vy: b.vy,
+        colorIdx: b.colorIdx
       }
     };
     post(msg);
-    setTimeout(function () { ball.inTransit = false; }, 300); // re-arm quickly
   }
 
   // 6 · MESSAGE DISPATCH + HEARTBEAT SWEEP
@@ -403,16 +443,13 @@
         alive: true
       });
       if (!existed) toast('PEER LINKED — ' + m.id.slice(0, 6), 'ok');
-      // greet immediately so a newcomer knows we're here (with our bounds + ball state)
       if (m.type === 'hello') {
-        post({ type: 'hb', bounds: getScreenBounds(), hasBall: ball.present });
+        post({ type: 'hb', bounds: getScreenBounds(), hasBall: balls.length > 0 });
         if (gravityEnabled) post({ type: 'gravity', enabled: true });
       }
       sweepPeers();
     } else if (m.type === 'claim') {
-      ball.present = false;
-      ball.inTransit = false;
-      trail.length = 0;
+      balls = [];
       remoteGhost = null;
     } else if (m.type === 'ghost') {
       const peer = peers.get(m.id);
@@ -421,7 +458,7 @@
       if (!sb) return;
       const gx = sb.side === 'left' ? -m.offsetX : window.innerWidth + m.offsetX;
       const gy = Math.max(BALL_R, Math.min(window.innerHeight - BALL_R, m.y - sb.yDelta));
-      remoteGhost = { x: gx, y: gy, expiry: performance.now() + 80 };
+      remoteGhost = { x: gx, y: gy, colorIdx: m.colorIdx || 0, expiry: performance.now() + 80 };
     } else if (m.type === 'gravity') {
       setGravity(m.enabled, false);
     } else if (m.type === 'theme') {
@@ -449,28 +486,53 @@
   }
 
   // 7 · CONTROLS
-  els['btn-spawn'].addEventListener('click', function () {
+  function resetBall() {
     post({ type: 'claim' });
-    ball.present = true;
-    ball.inTransit = false;
-    trail.length = 0;
-    ball.x = window.innerWidth / 2;
-    ball.y = window.innerHeight / 2;
-    ball.vx = 240;
-    ball.vy = -180;
-  });
-  els['btn-clear'].addEventListener('click', function () {
-    ball.present = false;
-    ball.inTransit = false;
-    trail.length = 0;
-  });
+    balls = [makeBall(window.innerWidth / 2, window.innerHeight / 2, 240, -180, 0)];
+  }
+  function addBall() {
+    if (balls.length >= MAX_BALLS) {
+      toast('MAX ' + MAX_BALLS + ' BALLS IN THIS CHAMBER.', 'warn');
+      return;
+    }
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 280 + Math.random() * 140;
+    balls.push(makeBall(
+      window.innerWidth * (0.35 + Math.random() * 0.3),
+      window.innerHeight * (0.35 + Math.random() * 0.3),
+      Math.cos(angle) * speed,
+      Math.sin(angle) * speed
+    ));
+  }
+  function toggleHelp(force) {
+    if (!els['help-modal']) return;
+    const show = typeof force === 'boolean' ? force : els['help-modal'].hidden;
+    els['help-modal'].hidden = !show;
+  }
+
+  els['btn-spawn'].addEventListener('click', resetBall);
+  if (els['btn-add-ball']) els['btn-add-ball'].addEventListener('click', addBall);
+  els['btn-clear'].addEventListener('click', function () { balls = []; });
   if (els['btn-gravity']) {
     els['btn-gravity'].addEventListener('click', function () {
       setGravity(!gravityEnabled, true);
     });
   }
+  if (els['btn-help']) els['btn-help'].addEventListener('click', function () { toggleHelp(); });
+  if (els['btn-close-help']) els['btn-close-help'].addEventListener('click', function () { toggleHelp(false); });
+  if (els['help-modal']) {
+    els['help-modal'].addEventListener('click', function (ev) {
+      if (ev.target === els['help-modal']) toggleHelp(false);
+    });
+  }
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'g' || ev.key === 'G') setGravity(!gravityEnabled, true);
+    else if (ev.key === 'r' || ev.key === 'R') resetBall();
+    else if (ev.key === '+' || ev.key === '=') addBall();
+    else if (ev.key === 'c' || ev.key === 'C') balls = [];
+    else if (ev.key === 'l' || ev.key === 'L') applyTheme(document.documentElement.dataset.theme !== 'light', true);
+    else if (ev.key === '?') toggleHelp();
+    else if (ev.key === 'Escape') toggleHelp(false);
   });
   els['btn-duplicate'].addEventListener('click', function () {
     const w = Math.max(420, Math.round(window.outerWidth));
@@ -513,7 +575,7 @@
 
     setInterval(function () {
       lastSentBounds = getScreenBounds();
-      post({ type: 'hb', bounds: lastSentBounds, hasBall: ball.present });
+      post({ type: 'hb', bounds: lastSentBounds, hasBall: balls.length > 0 });
       sweepPeers();
     }, HEARTBEAT_MS);
 
@@ -522,12 +584,12 @@
       if (!lastSentBounds || b.x !== lastSentBounds.x || b.y !== lastSentBounds.y ||
           b.width !== lastSentBounds.width || b.height !== lastSentBounds.height) {
         lastSentBounds = b;
-        post({ type: 'hb', bounds: b, hasBall: ball.present });
+        post({ type: 'hb', bounds: b, hasBall: balls.length > 0 });
       }
     }, BOUNDS_POLL_MS);
 
     window.addEventListener('resize', function () {
-      post({ type: 'hb', bounds: getScreenBounds(), hasBall: ball.present }); // re-announce new bounds
+      post({ type: 'hb', bounds: getScreenBounds(), hasBall: balls.length > 0 }); // re-announce new bounds
     });
 
     window.addEventListener('beforeunload', function () {
@@ -537,12 +599,8 @@
     setTimeout(function () {
       let peerHasBall = false;
       peers.forEach(function (p) { if (p.alive && p.hasBall) peerHasBall = true; });
-      if (!peerHasBall && !ball.present) {
-        ball.present = true;
-        ball.x = window.innerWidth * 0.5;
-        ball.y = window.innerHeight * 0.4;
-        ball.vx = 260;
-        ball.vy = 220;
+      if (!peerHasBall && !balls.length) {
+        balls.push(makeBall(window.innerWidth * 0.5, window.innerHeight * 0.4, 260, 220, 0));
       }
     }, 300);
 
