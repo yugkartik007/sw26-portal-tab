@@ -1,24 +1,7 @@
-/* ============================================================================
-   PORTALTAB :: script.js
-   Two-window physics sandbox. Each page instance is an independent physics
-   world; instances discover each other over BroadcastChannel, detect
-   side-by-side placement via shared desktop geometry, and hand off the ball
-   across the common edge preserving velocity and vertical alignment.
-
-   CHECKPOINT MAP
-   CP1  Physics & Peer Discovery: update() (delta-time bounce physics),
-        pointerdown/up flick launch, 'hello'/'hb' peer discovery, HUD states
-   CP2  Portal Handoff & Heartbeat: getScreenBounds() + sideBySide() detect
-        left/right adjacency with vertical-overlap validation; onHandoff()
-        transfers ball state (deduped via inTransit flag); heartbeat sweep
-        (500ms pings, 2s expiry) reverts glowing edges to walls.
-============================================================================= */
 'use strict';
 
 (function () {
-  /* ------------------------------------------------------------------ *
-   * 0 · CONFIG
-   * ------------------------------------------------------------------ */
+  // 0 · CONFIG
   const BALL_R = 13;
   const CHANNEL = 'portaltab-sync';
   const HEARTBEAT_MS = 500;          // ping cadence
@@ -26,9 +9,7 @@
   const ADJ_TOLERANCE_PX = 48;      // how much gap/overlap we still call "edge-to-edge"
   const MIN_OVERLAP_FRAC = 0.4;     // required vertical overlap for a portal
 
-  /* ------------------------------------------------------------------ *
-   * 1 · STATE
-   * ------------------------------------------------------------------ */
+  // 1 · STATE
   const selfId = (window.crypto && crypto.randomUUID)
     ? crypto.randomUUID()
     : 'w-' + Math.random().toString(36).slice(2, 10);
@@ -53,9 +34,7 @@
     setTimeout(function () { if (t.parentNode) t.remove(); }, 3200);
   }
 
-  /* ------------------------------------------------------------------ *
-   * 2 · SCREEN GEOMETRY  (README Q1: chrome offset + y re-alignment)
-   * ------------------------------------------------------------------ */
+  // 2 · SCREEN GEOMETRY
   function getScreenBounds() {
     // The window chrome (title bar + address bar) sits ABOVE innerHeight;
     // screenX/screenY refer to the content box on most platforms, but to be
@@ -107,9 +86,7 @@
     return portals;
   }
 
-  /* ------------------------------------------------------------------ *
-   * 3 · PHYSICS — CP1 (delta-time wall bounces)
-   * ------------------------------------------------------------------ */
+  // 3 · PHYSICS — CP1 (delta-time wall bounces)
   let lastT = 0;
   function update(dt) {
     if (!ball.present || ball.inTransit) return;
@@ -180,9 +157,7 @@
     requestAnimationFrame(loop);
   }
 
-  /* ------------------------------------------------------------------ *
-   * 4 · CLICK-AND-FLICK LAUNCH — CP1
-   * ------------------------------------------------------------------ */
+  // 4 · CLICK-AND-FLICK LAUNCH — CP1
   let flick = null;
   els['arena'].addEventListener('pointerdown', function (ev) {
     flick = { x: ev.clientX, y: ev.clientY, t: performance.now() };
@@ -205,9 +180,7 @@
   });
   els['arena'].addEventListener('pointerleave', function () { flick = null; });
 
-  /* ------------------------------------------------------------------ *
-   * 5 · BROADCAST — peer discovery + handoff (CP1 + CP2)
-   * ------------------------------------------------------------------ */
+  // 5 · BROADCAST — peer discovery + handoff (CP1 + CP2)
   function post(msg) {
     if (!channel) return;
     msg.id = selfId;
@@ -232,7 +205,7 @@
     const onOurLeft = sb.side === 'left';
     ball.x = onOurLeft ? 0 : W;
     const yDelta = sb.yDelta; // our content top − peer content top
-    // README Q1: if the peer window sits higher/lower on screen, yDelta
+    // if the peer window sits higher/lower on screen, yDelta
     // shifts the incoming y so the ball lands at the same physical height
     // on both screens:  ourY = peerLocalY − yDelta
     ball.y = Math.max(BALL_R, Math.min(window.innerHeight - BALL_R, msg.ball.y - yDelta));
@@ -261,9 +234,7 @@
     setTimeout(function () { ball.inTransit = false; }, 300); // re-arm quickly
   }
 
-  /* ------------------------------------------------------------------ *
-   * 6 · MESSAGE DISPATCH + HEARTBEAT SWEEP
-   * ------------------------------------------------------------------ */
+  // 6 · MESSAGE DISPATCH + HEARTBEAT SWEEP
   function handleMessage(raw) {
     const m = raw && raw.data;
     if (!m || m.id === selfId || !m.type) return;
@@ -300,9 +271,7 @@
     });
   }
 
-  /* ------------------------------------------------------------------ *
-   * 7 · CONTROLS
-   * ------------------------------------------------------------------ */
+  // 7 · CONTROLS
   els['btn-spawn'].addEventListener('click', function () {
     ball.present = true;
     ball.inTransit = false;
@@ -316,9 +285,7 @@
     ball.inTransit = false;
   });
 
-  /* ------------------------------------------------------------------ *
-   * 8 · BOOT
-   * ------------------------------------------------------------------ */
+  // 8 · BOOT
   function boot() {
     channel = new BroadcastChannel(CHANNEL);
     channel.onmessage = handleMessage;

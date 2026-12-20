@@ -1,21 +1,4 @@
 <!doctype html>
-<!-- ============================================================================
-  TASK_03 — PORTAL_TAB.JS :: PortalTab (2-Window Edition) — Cross-Window Physics Handoff
-  Script Wars 2026 · Pure Vanilla HTML / CSS / JS · No physics engines, no CDNs
-
-  OPEN THIS SAME URL IN TWO SIDE-BY-SIDE WINDOWS. The ball bounces locally,
-  and when the windows sit edge-to-edge it hands off seamlessly across the
-  shared edge, preserving vertical position, velocity, and angle.
-
-  CHECKPOINT MAP (judging anchors)
-  CP1 (100) Physics & Peer Discovery: canvas ball, wall bounces, click-and-flick
-        launch, automatic 2nd-window discovery via BroadcastChannel, live HUD
-        (code: PHYSICS.update(), channel.onmessage 'hello'/'hb', updateHUD())
-  CP2 (100) Portal Handoff & Heartbeat: side-by-side detection → glowing open edge,
-        cross-window ball transfer on the shared edge, 1–2s heartbeat timeout
-        that reverts the edge to a wall when a window closes
-        (code: detectPortal(), onHandoff(), sendHandoff(), heartbeat sweep)
-============================================================================= -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
